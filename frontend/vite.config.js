@@ -140,9 +140,15 @@ export default defineConfig({
     chunkSizeWarningLimit: 650,
     rollupOptions: {
       // ethers is most of the bundle; split it (and React) into their
-      // own long-cacheable vendor chunks.
+      // own long-cacheable vendor chunks. Vite 8 bundles with Rolldown,
+      // which only accepts the function form of manualChunks.
       output: {
-        manualChunks: { ethers: ["ethers"], react: ["react", "react-dom"] },
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/[\\/]node_modules[\\/](ethers|@noble|@adraffy|aes-js|tslib)[\\/]/.test(id)) return "ethers";
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "react";
+          return undefined;
+        },
       },
     },
   },
