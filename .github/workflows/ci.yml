@@ -28,6 +28,25 @@ jobs:
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend run build
 
+  slither:
+    name: Static analysis (Slither)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - run: npx hardhat compile
+      - run: pip install slither-analyzer==0.11.6
+      # Fails on any finding of low severity or above (see slither.config.json
+      # and docs/SECURITY_REVIEW.md for the justified exclusions).
+      - run: slither . --fail-low
+
   e2e:
     name: Local chain end-to-end (seed + CLI + headless UI)
     runs-on: ubuntu-latest

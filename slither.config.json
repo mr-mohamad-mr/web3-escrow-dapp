@@ -1,0 +1,5 @@
+{
+  "filter_paths": "node_modules|contracts/test",
+  "detectors_to_exclude": "naming-convention,timestamp,low-level-calls,divide-before-multiply",
+  "hardhat_ignore_compile": true
+}
