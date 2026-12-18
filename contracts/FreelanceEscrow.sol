@@ -168,7 +168,7 @@ contract FreelanceEscrow is ReentrancyGuard {
         if (_feeBps > 1000) revert FeeTooHigh(_feeBps); // platform fee capped at 10%
         if (_milestoneAmounts.length == 0) revert InvalidMilestones();
 
-        uint256 milestoneSum;
+        uint256 milestoneSum = 0;
         for (uint256 i = 0; i < _milestoneAmounts.length; i++) {
             if (_milestoneAmounts[i] == 0) revert InvalidMilestones();
             milestoneSum += _milestoneAmounts[i];
@@ -227,9 +227,10 @@ contract FreelanceEscrow is ReentrancyGuard {
     function _syncStatus() internal {
         if (status != Status.Funded && status != Status.Delivered) return;
 
-        bool anyDelivered;
+        bool anyDelivered = false;
         bool allReleased = true;
-        for (uint256 i = 0; i < milestones.length; i++) {
+        uint256 count = milestones.length;
+        for (uint256 i = 0; i < count; i++) {
             if (milestones[i].status == MilestoneStatus.Delivered) anyDelivered = true;
             if (milestones[i].status != MilestoneStatus.Released) allReleased = false;
         }
@@ -455,11 +456,10 @@ contract FreelanceEscrow is ReentrancyGuard {
         pendingWithdrawals[msg.sender] = 0;
 
         (bool success, ) = payable(msg.sender).call{value: payout}("");
-        if (!success) {
-            // Restore on failure so funds are never lost.
-            pendingWithdrawals[msg.sender] = payout;
-            revert TransferFailed();
-        }
+        // A failed transfer reverts the whole call, which also rolls back the
+        // zeroed balance above, so the credit is never lost and no state is
+        // written after the external call.
+        if (!success) revert TransferFailed();
 
         emit Withdrawn(msg.sender, payout);
     }

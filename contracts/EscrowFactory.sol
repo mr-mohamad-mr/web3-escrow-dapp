@@ -78,7 +78,7 @@ contract EscrowFactory is Ownable {
         if (_freelancer == msg.sender) revert SelfEscrow();
         if (_deadline <= block.timestamp) revert DeadlineInPast();
 
-        uint256 total;
+        uint256 total = 0;
         for (uint256 i = 0; i < _milestoneAmounts.length; i++) {
             total += _milestoneAmounts[i];
         }
