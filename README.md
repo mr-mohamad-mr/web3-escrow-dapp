@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/mr-mohamad-mr/web3-escrow-dapp/actions/workflows/ci.yml/badge.svg)](https://github.com/mr-mohamad-mr/web3-escrow-dapp/actions/workflows/ci.yml)
 ![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636)
-![Hardhat](https://img.shields.io/badge/Hardhat-2.29-yellow)
+![Hardhat](https://img.shields.io/badge/Hardhat-2.30-yellow)
+![Slither](https://img.shields.io/badge/Slither-0%20findings-brightgreen)
 ![ethers](https://img.shields.io/badge/ethers-v6-blue)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
@@ -12,8 +13,9 @@ and each milestone is paid out when the client accepts it. If things go
 wrong, either side can open a dispute and a neutral arbiter splits only
 the money that has not been paid yet.
 
-The repo contains the Solidity contracts, a 39-test Hardhat suite, an
-ethers v6 interaction layer, a CLI, a seed script with demo data in
+The repo contains the Solidity contracts, a 50-test Hardhat suite
+(including a property-based stateful model test), Slither static
+analysis in CI, an ethers v6 interaction layer, a CLI, a seed script with demo data in
 every state, a React frontend, and a one-command Docker demo.
 
 > **Local chain only.** Everything runs against a local Hardhat node
@@ -47,7 +49,7 @@ Requires Node.js 22 (the version CI and the Docker image use).
 npm install
 npm --prefix frontend install
 
-npx hardhat test                 # 39 tests on the in-process Hardhat network
+npx hardhat test                 # 50 tests on the in-process Hardhat network
 
 # terminal 1: local chain
 npm run node
@@ -62,6 +64,8 @@ Click **Connect local wallet**, pick an escrow, and use the account
 switcher to act as the client, freelancer or arbiter.
 
 ## How it works
+
+![Architecture: parties, off-chain clients and the contracts on the local chain](docs/diagrams/architecture.svg)
 
 1. **Create.** The client creates an escrow through the factory:
    `createEscrow(freelancer, amount, deadline)` for one payment, or
@@ -105,12 +109,15 @@ scripts/
   seed.js                     deploy + 8 demo escrows, writes deployments/localhost.json
   interact.js                 CLI over the local RPC
   wait-for-rpc.js             waits for the local node (Docker/CI)
-test/                         Hardhat + chai test suites
-frontend/                     React 18 + Vite 5 app (see frontend/README.md)
+test/                         Hardhat + chai suites, incl. a fast-check stateful model test
+frontend/                     React 19 + Vite 8 app (see frontend/README.md)
 docker/entrypoint.sh          node → seed → frontend, in one container
 Dockerfile, docker-compose.yml
 docs/DESIGN.md                design decisions and trade-offs
-.github/workflows/ci.yml      tests, build, local-chain e2e, Docker check
+docs/SECURITY_REVIEW.md       entry points, Slither triage, test strategy
+docs/diagrams/                architecture diagram (SVG + editable source)
+slither.config.json           static-analysis settings
+.github/workflows/ci.yml      tests, Slither, build, local-chain e2e, Docker check
 ```
 
 ## Security model
@@ -126,7 +133,18 @@ docs/DESIGN.md                design decisions and trade-offs
 - Disputes and refunds only touch the unreleased remainder, so paid
   milestones are never re-split.
 
-More detail in [docs/DESIGN.md](docs/DESIGN.md).
+More detail in [docs/DESIGN.md](docs/DESIGN.md). The entry-point map,
+Slither triage and test strategy are in
+[docs/SECURITY_REVIEW.md](docs/SECURITY_REVIEW.md).
+
+Static analysis: CI runs [Slither](https://github.com/crytic/slither)
+on every push and fails on any finding of low severity or above
+(current result: 0 findings; excluded detectors are justified in the
+review).
+
+```bash
+pip install slither-analyzer && npx hardhat compile && slither .
+```
 
 ## Tests
 
@@ -134,16 +152,32 @@ More detail in [docs/DESIGN.md](docs/DESIGN.md).
 npx hardhat test
 ```
 
-**39 passing, 0 failing**:
+**50 passing, 0 failing**:
 
 | Suite | Tests | Covers |
 | --- | --- | --- |
 | `FreelanceEscrow.test.js` | 18 | lifecycle, exact fee splits, revisions, cancel, deadline refund, dispute splits (60/40, 0%, 100%), access control, reentrancy |
 | `Milestones.test.js` | 11 | milestone creation rules, per-milestone payouts, out-of-order delivery, guards, remainder-only disputes and refunds |
 | `EscrowFactory.test.js` | 6 | registry, events, admin controls, 10% fee cap |
+| `Conservation.test.js` | 6 | value conservation for dispute splits and deadline refunds with odd wei amounts |
+| `Deadlines.test.js` | 4 | deadline helpers in `lib/escrow.js` |
 | `InteractLayer.test.js` | 4 | `lib/escrow.js` end to end, including revert decoding |
+| `StatefulModel.property.test.js` | 1 | property-based: 30 random call sequences (fixed seed) checked step by step against a reference model |
 
-CI (GitHub Actions) also runs, on every push: the frontend build, an
+The stateful test uses [fast-check](https://fast-check.dev). Each run
+funds an escrow with 1 to 4 random milestones and random fee, then fires
+up to 24 calls, including wrong callers, wrong states and out-of-range
+milestones. After every call the contract must match an independent
+model on success or revert, statuses, every party's credit and the ETH
+held. A deliberately injected bug (deadline refund ignoring already
+released milestones) is caught and shrunk to a 3-call counterexample.
+Explore more cases with:
+
+```bash
+FC_RUNS=200 FC_SEED=42 npx hardhat test test/StatefulModel.property.test.js
+```
+
+CI (GitHub Actions) also runs, on every push: Slither, the frontend build, an
 end-to-end job (local node → seed → CLI → headless browser test that
 delivers and releases a milestone through the UI), and a Docker job that
 builds the image, waits for the healthcheck and verifies the chain id
@@ -184,7 +218,19 @@ Also: `create`, `create-milestones`, `fund`, `revise`, `dispute`,
 ## Tech stack
 
 Solidity 0.8.24 · Hardhat 2 · OpenZeppelin Contracts 5 · ethers v6 ·
-Mocha/Chai · React 18 · Vite 5 · puppeteer-core · Docker · GitHub Actions
+Mocha/Chai · fast-check · Slither · React 19 · Vite 8 · puppeteer-core · Docker · GitHub Actions
+
+## Built with skills
+
+Reference skills from the open agent-skills ecosystem that shaped this
+project's diagram, security review and tests:
+
+| Skill | Source | Used for |
+| --- | --- | --- |
+| fireworks-tech-graph | [yizhiyanhua-ai/fireworks-tech-graph](https://github.com/yizhiyanhua-ai/fireworks-tech-graph) | architecture diagram (`docs/diagrams/`, editable JSON source included) |
+| property-based-testing | [trailofbits/skills](https://github.com/trailofbits/skills) | stateful model test design, anti-vacuity checks |
+| entry-point-analyzer | [trailofbits/skills](https://github.com/trailofbits/skills) | state-changing entry-point map in the security review |
+| solidity-security | [wshobson/agents](https://github.com/wshobson/agents) | security checklist and Slither triage |
 
 ## Author
 

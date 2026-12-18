@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "mode": "architecture",
+  "style": 1,
+  "width": 960,
+  "height": 730,
+  "title": "Web3 Escrow dApp Architecture",
+  "subtitle": "milestone escrow on a local Hardhat chain \u00b7 local accounts only",
+  "containers": [
+    {
+      "id": "users",
+      "x": 40,
+      "y": 110,
+      "width": 880,
+      "height": 110,
+      "label": "Parties"
+    },
+    {
+      "id": "offchain",
+      "x": 40,
+      "y": 260,
+      "width": 880,
+      "height": 140,
+      "label": "Off-chain"
+    },
+    {
+      "id": "chain",
+      "x": 40,
+      "y": 455,
+      "width": 880,
+      "height": 160,
+      "label": "Chain \u00b7 31337"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "client",
+      "kind": "user_avatar",
+      "x": 135,
+      "y": 145,
+      "width": 160,
+      "height": 54,
+      "label": "Client",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "freelancer",
+      "kind": "user_avatar",
+      "x": 400,
+      "y": 145,
+      "width": 160,
+      "height": 54,
+      "label": "Freelancer",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "arbiter",
+      "kind": "user_avatar",
+      "x": 665,
+      "y": 145,
+      "width": 160,
+      "height": 54,
+      "label": "Arbiter",
+      "fill": "#eff6ff",
+      "stroke": "#3b82f6",
+      "flat": true
+    },
+    {
+      "id": "frontend",
+      "kind": "rect",
+      "x": 130,
+      "y": 315,
+      "width": 170,
+      "height": 60,
+      "label": "React frontend",
+      "sublabel": "Vite \u00b7 chain-id guard",
+      "fill": "#ffffff",
+      "stroke": "#cbd5e1",
+      "flat": true
+    },
+    {
+      "id": "lib",
+      "kind": "double_rect",
+      "x": 395,
+      "y": 315,
+      "width": 170,
+      "height": 60,
+      "label": "lib/escrow.js",
+      "sublabel": "ethers v6 layer",
+      "fill": "#faf5ff",
+      "stroke": "#8b5cf6",
+      "flat": true
+    },
+    {
+      "id": "cli",
+      "kind": "rect",
+      "x": 660,
+      "y": 315,
+      "width": 170,
+      "height": 60,
+      "label": "CLI + seed",
+      "sublabel": "interact.js \u00b7 seed.js",
+      "fill": "#ffffff",
+      "stroke": "#cbd5e1",
+      "flat": true
+    },
+    {
+      "id": "factory",
+      "kind": "rect",
+      "x": 130,
+      "y": 525,
+      "width": 170,
+      "height": 60,
+      "label": "EscrowFactory",
+      "sublabel": "fee \u00b7 arbiter \u00b7 registry",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "escrow",
+      "kind": "double_rect",
+      "x": 395,
+      "y": 525,
+      "width": 170,
+      "height": 60,
+      "label": "FreelanceEscrow",
+      "sublabel": "per-job milestones",
+      "fill": "#fff7ed",
+      "stroke": "#f97316",
+      "flat": true
+    },
+    {
+      "id": "pending",
+      "kind": "rect",
+      "x": 660,
+      "y": 525,
+      "width": 170,
+      "height": 60,
+      "label": "Withdrawals",
+      "sublabel": "pull payments",
+      "fill": "#ecfdf5",
+      "stroke": "#10b981",
+      "flat": true
+    }
+  ],
+  "arrows": [
+    {
+      "id": "c-ui",
+      "source": "client",
+      "target": "frontend",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "create \u00b7 fund \u00b7 release"
+    },
+    {
+      "id": "f-ui",
+      "source": "freelancer",
+      "target": "lib",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "deliver \u00b7 withdraw"
+    },
+    {
+      "id": "a-cli",
+      "source": "arbiter",
+      "target": "cli",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "control",
+      "label": "resolve dispute"
+    },
+    {
+      "id": "ui-lib",
+      "source": "frontend",
+      "target": "lib",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "data",
+      "label": "calls"
+    },
+    {
+      "id": "cli-lib",
+      "source": "cli",
+      "target": "lib",
+      "source_port": "left",
+      "target_port": "right",
+      "flow": "data",
+      "label": "calls"
+    },
+    {
+      "id": "lib-fac",
+      "source": "lib",
+      "target": "factory",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "write",
+      "label": "create",
+      "corridor_y": [
+        428
+      ]
+    },
+    {
+      "id": "fac-esc",
+      "source": "factory",
+      "target": "escrow",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "write",
+      "label": "deploys"
+    },
+    {
+      "id": "lib-esc",
+      "source": "lib",
+      "target": "escrow",
+      "source_port": "bottom",
+      "target_port": "top",
+      "flow": "write",
+      "label": "fund \u00b7 deliver \u00b7 release"
+    },
+    {
+      "id": "esc-pend",
+      "source": "escrow",
+      "target": "pending",
+      "source_port": "right",
+      "target_port": "left",
+      "flow": "write",
+      "label": "credit"
+    }
+  ],
+  "legend_orientation": "horizontal",
+  "legend_x": 48,
+  "legend_y": 645,
+  "legend": [
+    {
+      "flow": "control",
+      "label": "user action"
+    },
+    {
+      "flow": "data",
+      "label": "library call"
+    },
+    {
+      "flow": "write",
+      "label": "on-chain transaction"
+    }
+  ],
+  "footer": "Local chain only \u00b7 never testnet or mainnet",
+  "footer_x": 48,
+  "footer_y": 705,
+  "text_policy": "strict"
+}
