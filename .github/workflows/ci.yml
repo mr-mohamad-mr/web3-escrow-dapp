@@ -9,10 +9,16 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or PR cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   contracts:
     name: Contracts + tests + frontend build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -31,6 +37,7 @@ jobs:
   slither:
     name: Static analysis (Slither)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -47,9 +54,29 @@ jobs:
       # and docs/SECURITY_REVIEW.md for the justified exclusions).
       - run: slither . --fail-low
 
+  coverage:
+    name: Coverage (floor enforced)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run coverage
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: coverage-report
+          path: coverage/
+          retention-days: 14
+
   e2e:
     name: Local chain end-to-end (seed + CLI + headless UI)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: contracts
     steps:
       - uses: actions/checkout@v7
@@ -81,6 +108,7 @@ jobs:
   docker:
     name: Docker demo image
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     needs: contracts
     steps:
       - uses: actions/checkout@v7
