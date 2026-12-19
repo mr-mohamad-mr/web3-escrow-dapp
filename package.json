@@ -1,6 +1,6 @@
 {
   "name": "web3-escrow-dapp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Milestone-based freelance escrow on Ethereum: Solidity contracts, Hardhat tests, an ethers v6 layer, a CLI and a React demo frontend. Local chain only.",
   "keywords": [
@@ -32,7 +32,9 @@
     "app:serve": "npm --prefix frontend run preview",
     "app:smoke": "npm --prefix frontend run smoke",
     "docker:up": "docker compose up --build",
-    "docker:down": "docker compose down"
+    "docker:down": "docker compose down",
+    "coverage": "FC_RUNS=10 hardhat coverage && node scripts/check-coverage.js",
+    "gas": "REPORT_GAS=1 hardhat test"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^4.0.0",
