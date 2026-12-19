@@ -17,6 +17,51 @@
   box-sizing: border-box;
 }
 
+html {
+  color-scheme: dark;
+}
+
+/* Visible keyboard focus on every control (mouse clicks stay ring-free). */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button,
+select,
+input {
+  touch-action: manipulation;
+}
+
+select {
+  background-color: var(--panel-2);
+  color: var(--text);
+}
+
+/* Amounts and balances line up in columns. */
+.escrow-card-meta,
+.account-balance,
+.form-note,
+.action-note {
+  font-variant-numeric: tabular-nums;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 body {
   margin: 0;
   background: var(--bg);

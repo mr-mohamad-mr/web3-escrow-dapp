@@ -64,16 +64,17 @@ export default function App() {
     setConnecting(true);
     setConnectError(null);
     try {
-      const dep = await chain.loadDeployment();
-      const id = await chain.getChainId();
+      const [dep, id] = await Promise.all([chain.loadDeployment(), chain.getChainId()]);
       if (id !== dep.chainId) {
         throw new Error(
           `Wrong chain: the node reports chain ${id}, the deployment expects ${dep.chainId}. ` +
             "This demo only runs against the local Hardhat chain."
         );
       }
-      const accts = await chain.listAccounts(dep);
-      const list = await chain.fetchEscrows(dep.factory);
+      const [accts, list] = await Promise.all([
+        chain.listAccounts(dep),
+        chain.fetchEscrows(dep.factory),
+      ]);
       setDeployment(dep);
       setChainId(id);
       setAccounts(accts);
@@ -162,7 +163,7 @@ export default function App() {
 
       {connectError && (
         <div className="tx-banner tx-failed" role="alert">
-          ✗ {connectError}
+          <span aria-hidden="true">✗</span> {connectError}
         </div>
       )}
 

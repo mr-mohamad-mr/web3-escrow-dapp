@@ -15,11 +15,12 @@ export default function CreateEscrow({ deployment, accounts, account, runTx, bus
 
   const effectiveFreelancer = customFreelancer.trim() || freelancer;
 
-  const setMilestone = (i, value) => {
-    const next = [...milestoneAmounts];
-    next[i] = value;
-    setMilestoneAmounts(next);
-  };
+  // Functional updates keep the handlers correct even when React batches
+  // several edits before re-rendering.
+  const setMilestone = (i, value) =>
+    setMilestoneAmounts((prev) => prev.map((v, j) => (j === i ? value : v)));
+  const removeMilestone = (i) => setMilestoneAmounts((prev) => prev.filter((_, j) => j !== i));
+  const addMilestone = () => setMilestoneAmounts((prev) => [...prev, "1"]);
 
   async function submit(e) {
     e.preventDefault();
@@ -49,7 +50,7 @@ export default function CreateEscrow({ deployment, accounts, account, runTx, bus
 
       <label>
         Freelancer
-        <select value={freelancer} onChange={(e) => setFreelancer(e.target.value)}>
+        <select name="freelancer" value={freelancer} onChange={(e) => setFreelancer(e.target.value)}>
           <option value="">Select an account…</option>
           {accounts
             .filter((a) => a.address.toLowerCase() !== account?.toLowerCase())
@@ -64,20 +65,30 @@ export default function CreateEscrow({ deployment, accounts, account, runTx, bus
         …or a freelancer address
         <input
           type="text"
+          name="freelancerAddress"
+          autoComplete="off"
+          spellCheck={false}
+          translate="no"
           value={customFreelancer}
           onChange={(e) => setCustomFreelancer(e.target.value)}
-          placeholder="0x…"
+          placeholder="0x1234…abcd"
         />
       </label>
 
       <div className="mode-row" role="radiogroup" aria-label="Escrow type">
         <label>
-          <input type="radio" checked={mode === "single"} onChange={() => setMode("single")} />{" "}
+          <input
+            type="radio"
+            name="escrowMode"
+            checked={mode === "single"}
+            onChange={() => setMode("single")}
+          />{" "}
           Single payment
         </label>
         <label>
           <input
             type="radio"
+            name="escrowMode"
             checked={mode === "milestones"}
             onChange={() => setMode("milestones")}
           />{" "}
@@ -90,6 +101,9 @@ export default function CreateEscrow({ deployment, accounts, account, runTx, bus
           Amount (ETH)
           <input
             type="number"
+            name="amount"
+            inputMode="decimal"
+            autoComplete="off"
             min="0"
             step="0.1"
             value={amount}
@@ -104,6 +118,9 @@ export default function CreateEscrow({ deployment, accounts, account, runTx, bus
               <span className="milestone-input-row">
                 <input
                   type="number"
+                  name={`milestone-${i + 1}`}
+                  inputMode="decimal"
+                  autoComplete="off"
                   min="0"
                   step="0.1"
                   value={value}
@@ -113,9 +130,10 @@ export default function CreateEscrow({ deployment, accounts, account, runTx, bus
                   <button
                     type="button"
                     className="btn btn-small"
-                    onClick={() => setMilestoneAmounts(milestoneAmounts.filter((_, j) => j !== i))}
+                    aria-label={`Remove milestone ${i + 1}`}
+                    onClick={() => removeMilestone(i)}
                   >
-                    ✕
+                    <span aria-hidden="true">✕</span>
                   </button>
                 )}
               </span>
@@ -124,7 +142,7 @@ export default function CreateEscrow({ deployment, accounts, account, runTx, bus
           <button
             type="button"
             className="btn btn-small"
-            onClick={() => setMilestoneAmounts([...milestoneAmounts, "1"])}
+            onClick={addMilestone}
           >
             + Add milestone
           </button>
@@ -138,6 +156,9 @@ export default function CreateEscrow({ deployment, accounts, account, runTx, bus
         Deadline (days from now)
         <input
           type="number"
+          name="deadlineDays"
+          inputMode="numeric"
+          autoComplete="off"
           min="1"
           value={deadlineDays}
           onChange={(e) => setDeadlineDays(e.target.value)}
@@ -145,7 +166,7 @@ export default function CreateEscrow({ deployment, accounts, account, runTx, bus
       </label>
 
       <button className="btn btn-primary" type="submit" disabled={busy || !effectiveFreelancer}>
-        Create escrow
+        {busy ? "Creating…" : "Create Escrow"}
       </button>
     </form>
   );

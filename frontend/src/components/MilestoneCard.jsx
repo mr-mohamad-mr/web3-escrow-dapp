@@ -38,9 +38,13 @@ export default function MilestoneCard({ summary, milestone, account, runTx, busy
         <div className="milestone-actions">
           <input
             type="text"
+            name="deliveryHash"
+            autoComplete="off"
+            spellCheck={false}
+            translate="no"
             value={deliveryHash}
             onChange={(e) => setDeliveryHash(e.target.value)}
-            placeholder="Delivery hash (e.g. IPFS CID)"
+            placeholder="Delivery hash, e.g. bafy…"
             aria-label="Delivery hash"
           />
           <button
@@ -79,7 +83,9 @@ export default function MilestoneCard({ summary, milestone, account, runTx, busy
             type="text"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Revision reason"
+            name="revisionReason"
+            autoComplete="off"
+            placeholder="Revision reason…"
             aria-label="Revision reason"
           />
           <button

@@ -241,11 +241,13 @@ export async function fetchTimeline(factoryAddress, escrowAddress) {
 
   entries.sort((a, b) => a.blockNumber - b.blockNumber || a.logIndex - b.logIndex);
 
+  // Independent reads: fetch every block in parallel instead of one by one.
+  const blockNumbers = [...new Set(entries.map((e) => e.blockNumber))];
+  const blocks = await Promise.all(blockNumbers.map((n) => p.getBlock(n)));
   const timestamps = {};
-  for (const blockNumber of [...new Set(entries.map((e) => e.blockNumber))]) {
-    const block = await p.getBlock(blockNumber);
-    timestamps[blockNumber] = new Date(Number(block.timestamp) * 1000).toISOString();
-  }
+  blocks.forEach((block, i) => {
+    timestamps[blockNumbers[i]] = new Date(Number(block.timestamp) * 1000).toISOString();
+  });
 
   return entries.map((entry) => ({
     ...describeEvent(entry.name, entry.args),
