@@ -42,6 +42,66 @@ freelancer, arbiter, fee and fee recipient are `immutable` in each escrow.
 before the call, is `nonReentrant`, and reverts as a whole if the transfer
 fails, so nothing is written after the external call.
 
+## Who can write what
+
+From `slither --print vars-and-auth` (Trail of Bits secure workflow, step 3):
+
+| Contract | State written | Written by |
+| --- | --- | --- |
+| EscrowFactory | `arbiter`, `feeBps`, `feeRecipient` | owner only (`onlyOwner`), each change emits an event |
+| EscrowFactory | `allEscrows`, `escrowsByClient`, `escrowsByFreelancer` | `createEscrow*` (any caller, who becomes the client; self-escrow rejected) |
+| FreelanceEscrow | `client`, `freelancer`, `arbiter`, `amount`, `deadline`, `feeBps`, `feeRecipient` | constructor only (`immutable`) |
+| FreelanceEscrow | `status`, `milestones`, `releasedTotal` | the lifecycle functions in the table above, each behind its role and state checks |
+| FreelanceEscrow | `pendingWithdrawals` | credited by release, resolve and refund; cleared only by `withdraw()` for `msg.sender` |
+
+## Security properties
+
+Each property is checked by the tests named next to it.
+
+1. **Value conservation.** ETH held = credits owed + funds still locked,
+   after every call (`StatefulModel.property.test.js`, `Conservation.test.js`).
+2. **Paid milestones stay paid.** Disputes and refunds split only
+   `amount - releasedTotal` (`Milestones.test.js`, stateful test).
+3. **Terminal states are final.** Released, Refunded, Cancelled and
+   Resolved accept no further lifecycle calls; only `withdraw()` works
+   (stateful test).
+4. **Role checks.** Every state-changing call by the wrong party reverts
+   (`FreelanceEscrow.test.js`, stateful test with random callers).
+5. **Fee cap.** The fee never exceeds 10% and is fixed per escrow at
+   creation (`EscrowFactory.test.js`, `EdgeCases.test.js`).
+6. **No re-entrancy into payouts.** A malicious payee cannot withdraw twice
+   (`FreelanceEscrow.test.js` with `ReentrancyAttacker`).
+
+## Manual review notes
+
+Areas automated tools miss (secure workflow, step 5):
+
+- **Transaction ordering.** Delivery is not blocked after the deadline. A
+  freelancer who sees the client's `refundAfterDeadline()` in the mempool
+  can deliver first; the refund then reverts because a milestone is under
+  review. Funds are not stuck: the client can request a revision (back to
+  Funded) and refund, or release. This is a deliberate choice to let late
+  work still be accepted; a stricter variant would reject deliveries after
+  the deadline.
+- **Privacy.** Delivery hashes, dispute reasons and revision reasons are
+  public on chain. Store only content hashes or CIDs, never the work itself
+  or personal data.
+- **Randomness, signatures, oracles, flash loans.** Not used.
+- **Arbiter trust.** The arbiter decides disputes alone. That is the trust
+  model of this design; a production version would use a multisig or an
+  on-chain arbitration protocol.
+
+## Guidelines check
+
+From Trail of Bits' development guidelines:
+
+- Compiler pinned to `pragma solidity 0.8.24` (was `^0.8.24`), so tests
+  and any deployment use the same compiler.
+- NatSpec on every external and public function.
+- No upgradeability, proxy or `delegatecall` surface; dependencies are
+  OpenZeppelin Contracts 5 from npm, not copied code.
+- Coverage is enforced in CI: 100% lines, 100% functions, 89% branches.
+
 ## Static analysis (Slither)
 
 CI runs Slither 0.11 on every push with `slither.config.json` and fails on any

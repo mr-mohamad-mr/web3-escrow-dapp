@@ -4,6 +4,7 @@
 ![Solidity](https://img.shields.io/badge/Solidity-0.8.24-363636)
 ![Hardhat](https://img.shields.io/badge/Hardhat-2.30-yellow)
 ![Slither](https://img.shields.io/badge/Slither-0%20findings-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-100%25%20lines-brightgreen)
 ![ethers](https://img.shields.io/badge/ethers-v6-blue)
 ![License: MIT](https://img.shields.io/badge/License-MIT-green)
 
@@ -13,9 +14,9 @@ and each milestone is paid out when the client accepts it. If things go
 wrong, either side can open a dispute and a neutral arbiter splits only
 the money that has not been paid yet.
 
-The repo contains the Solidity contracts, a 50-test Hardhat suite
-(including a property-based stateful model test), Slither static
-analysis in CI, an ethers v6 interaction layer, a CLI, a seed script with demo data in
+The repo contains the Solidity contracts, a 53-test Hardhat suite
+(including a property-based stateful model test, 100% line coverage
+with a CI floor), Slither static analysis in CI, an ethers v6 interaction layer, a CLI, a seed script with demo data in
 every state, a React frontend, and a one-command Docker demo.
 
 > **Local chain only.** Everything runs against a local Hardhat node
@@ -49,7 +50,7 @@ Requires Node.js 22 (the version CI and the Docker image use).
 npm install
 npm --prefix frontend install
 
-npx hardhat test                 # 50 tests on the in-process Hardhat network
+npx hardhat test                 # 53 tests on the in-process Hardhat network
 
 # terminal 1: local chain
 npm run node
@@ -87,14 +88,28 @@ switcher to act as the client, freelancer or arbiter.
 6. **Withdraw.** All payouts use the pull pattern: each party collects
    with `withdraw()`.
 
+```mermaid
+stateDiagram-v2
+    [*] --> Created : factory creates escrow
+    Created --> Funded : fund() by client
+    Created --> Cancelled : cancel() by client
+    Funded --> Delivered : a milestone is delivered
+    Delivered --> Funded : revision requested / milestone released
+    Delivered --> Released : last milestone released
+    Funded --> Refunded : refundAfterDeadline() after deadline
+    Funded --> Disputed : raiseDispute()
+    Delivered --> Disputed : raiseDispute()
+    Disputed --> Resolved : resolveDispute(share) by arbiter
+    Released --> [*]
+    Refunded --> [*]
+    Cancelled --> [*]
+    Resolved --> [*]
+    note right of Disputed
+        Only the unreleased remainder is split
+    end note
 ```
-Created ──fund──▶ Funded ──deliver──▶ Delivered ──release──▶ Released
-   │                │  ▲                  │
- cancel             │  └──revision────────┤
-   ▼                │                     │
-Cancelled           ├──deadline──▶ Refunded
-                    └──────────dispute────┴──▶ Disputed ──arbiter──▶ Resolved
-```
+
+Final states keep any credits owed: every party collects with `withdraw()`.
 
 ## Project structure
 
@@ -117,7 +132,10 @@ docs/DESIGN.md                design decisions and trade-offs
 docs/SECURITY_REVIEW.md       entry points, Slither triage, test strategy
 docs/diagrams/                architecture diagram (SVG + editable source)
 slither.config.json           static-analysis settings
-.github/workflows/ci.yml      tests, Slither, build, local-chain e2e, Docker check
+.solcover.js                  coverage settings (scripts/check-coverage.js enforces the floor)
+docs/GAS.md                   measured gas per call and trade-offs
+CHANGELOG.md                  release notes
+.github/workflows/ci.yml      tests, Slither, coverage, build, local-chain e2e, Docker check
 ```
 
 ## Security model
@@ -152,7 +170,7 @@ pip install slither-analyzer && npx hardhat compile && slither .
 npx hardhat test
 ```
 
-**50 passing, 0 failing**:
+**53 passing, 0 failing**:
 
 | Suite | Tests | Covers |
 | --- | --- | --- |
@@ -161,6 +179,7 @@ npx hardhat test
 | `EscrowFactory.test.js` | 6 | registry, events, admin controls, 10% fee cap |
 | `Conservation.test.js` | 6 | value conservation for dispute splits and deadline refunds with odd wei amounts |
 | `Deadlines.test.js` | 4 | deadline helpers in `lib/escrow.js` |
+| `EdgeCases.test.js` | 3 | fee-recipient change scope, direct-deploy zero-address guards, wrapper guards before funding |
 | `InteractLayer.test.js` | 4 | `lib/escrow.js` end to end, including revert decoding |
 | `StatefulModel.property.test.js` | 1 | property-based: 30 random call sequences (fixed seed) checked step by step against a reference model |
 
@@ -177,7 +196,12 @@ Explore more cases with:
 FC_RUNS=200 FC_SEED=42 npx hardhat test test/StatefulModel.property.test.js
 ```
 
-CI (GitHub Actions) also runs, on every push: Slither, the frontend build, an
+Coverage (`npm run coverage`, enforced in CI: lines ≥ 98%, functions
+100%, branches ≥ 85%): **100% lines, 99.19% statements, 100% functions,
+89.24% branches** across both contracts. Gas per call is in
+[docs/GAS.md](docs/GAS.md) (`npm run gas`).
+
+CI (GitHub Actions) also runs, on every push: Slither, coverage, the frontend build, an
 end-to-end job (local node → seed → CLI → headless browser test that
 delivers and releases a milestone through the UI), and a Docker job that
 builds the image, waits for the healthcheck and verifies the chain id
@@ -222,15 +246,25 @@ Mocha/Chai · fast-check · Slither · React 19 · Vite 8 · puppeteer-core · D
 
 ## Built with skills
 
-Reference skills from the open agent-skills ecosystem that shaped this
-project's diagram, security review and tests:
+Each skill below was read in full and applied to this repo. They are
+reference material from the open agent-skills ecosystem; the changes are
+ordinary, reviewed commits.
 
-| Skill | Source | Used for |
+| Skill | Source | What it changed here |
 | --- | --- | --- |
-| fireworks-tech-graph | [yizhiyanhua-ai/fireworks-tech-graph](https://github.com/yizhiyanhua-ai/fireworks-tech-graph) | architecture diagram (`docs/diagrams/`, editable JSON source included) |
-| property-based-testing | [trailofbits/skills](https://github.com/trailofbits/skills) | stateful model test design, anti-vacuity checks |
-| entry-point-analyzer | [trailofbits/skills](https://github.com/trailofbits/skills) | state-changing entry-point map in the security review |
-| solidity-security | [wshobson/agents](https://github.com/wshobson/agents) | security checklist and Slither triage |
+| fireworks-tech-graph | [yizhiyanhua-ai/fireworks-tech-graph](https://github.com/yizhiyanhua-ai/fireworks-tech-graph) | architecture diagram in `docs/diagrams/` (SVG plus editable JSON source) |
+| design-doc-mermaid | [spillwavesolutions/design-doc-mermaid](https://github.com/spillwavesolutions/design-doc-mermaid) | the escrow state machine above, as a Mermaid `stateDiagram-v2` instead of ASCII art |
+| solidity-security | [wshobson/agents](https://github.com/wshobson/agents) | security checklist; Slither triage in the security review |
+| secure-workflow-guide | [trailofbits/skills](https://github.com/trailofbits/skills) | Slither printers (who can write what), documented security properties, manual review of ordering and privacy risks |
+| guidelines-advisor | [trailofbits/skills](https://github.com/trailofbits/skills) | pinned the compiler (`pragma solidity 0.8.24`), completed NatSpec on every external function |
+| entry-point-analyzer | [trailofbits/skills](https://github.com/trailofbits/skills) | state-changing entry-point map in `docs/SECURITY_REVIEW.md` |
+| property-based-testing | [trailofbits/skills](https://github.com/trailofbits/skills) | fast-check stateful model test with anti-vacuity checks and a mutation check |
+| web3-testing | [wshobson/agents](https://github.com/wshobson/agents) | coverage run with a CI floor, 3 tests for the branches coverage found untested, gas reporting script |
+| solidity | [mindrally/skills](https://github.com/Mindrally/skills) | gas review: one storage read per milestone in `_syncStatus` (about 450 to 600 gas saved per delivery, release and revision) |
+| vercel-react-best-practices | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | parallel RPC reads on connect and in the timeline (`Promise.all`), functional state updates in the create form |
+| web-design-guidelines | [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills) | live region for transaction status, labelled icon buttons, visible focus, reduced motion, confirmation on dispute/resolve/cancel, input validation for the arbiter's share |
+| ci-cd-and-automation | [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | CI concurrency (stale runs cancelled), per-job timeouts, coverage report uploaded as an artifact |
+| changelog-automation | [wshobson/agents](https://github.com/wshobson/agents) | `CHANGELOG.md` in Keep a Changelog format and the v1.1.0 release |
 
 ## Author
 
