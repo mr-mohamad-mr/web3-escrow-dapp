@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.24;
 
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "./FreelanceEscrow.sol";
@@ -110,6 +110,8 @@ contract EscrowFactory is Ownable {
     // Admin (platform owner only)
     // ------------------------------------------------------------------
 
+    /// @notice Set the arbiter for escrows created from now on.
+    /// @dev Existing escrows keep their arbiter (it is immutable in each escrow).
     function setArbiter(address _arbiter) external onlyOwner {
         if (_arbiter == address(0)) revert ZeroAddress();
         address oldArbiter = arbiter;
@@ -117,6 +119,8 @@ contract EscrowFactory is Ownable {
         emit ArbiterUpdated(oldArbiter, _arbiter);
     }
 
+    /// @notice Set the platform fee for escrows created from now on.
+    /// @param _feeBps Fee in basis points, at most `MAX_FEE_BPS` (10%).
     function setFeeBps(uint256 _feeBps) external onlyOwner {
         if (_feeBps > MAX_FEE_BPS) revert FeeTooHigh(_feeBps);
         uint256 oldFeeBps = feeBps;
@@ -124,6 +128,7 @@ contract EscrowFactory is Ownable {
         emit FeeUpdated(oldFeeBps, _feeBps);
     }
 
+    /// @notice Set the fee recipient for escrows created from now on.
     function setFeeRecipient(address _feeRecipient) external onlyOwner {
         if (_feeRecipient == address(0)) revert ZeroAddress();
         address oldRecipient = feeRecipient;
@@ -135,14 +140,17 @@ contract EscrowFactory is Ownable {
     // Views
     // ------------------------------------------------------------------
 
+    /// @notice Total escrows created by this factory.
     function getEscrowCount() external view returns (uint256) {
         return allEscrows.length;
     }
 
+    /// @notice Escrows where `_client` is the client.
     function getEscrowsByClient(address _client) external view returns (address[] memory) {
         return escrowsByClient[_client];
     }
 
+    /// @notice Escrows where `_freelancer` is the freelancer.
     function getEscrowsByFreelancer(address _freelancer)
         external
         view

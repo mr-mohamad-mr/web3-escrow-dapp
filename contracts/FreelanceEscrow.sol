@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.24;
+pragma solidity 0.8.24;
 
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
@@ -231,8 +231,9 @@ contract FreelanceEscrow is ReentrancyGuard {
         bool allReleased = true;
         uint256 count = milestones.length;
         for (uint256 i = 0; i < count; i++) {
-            if (milestones[i].status == MilestoneStatus.Delivered) anyDelivered = true;
-            if (milestones[i].status != MilestoneStatus.Released) allReleased = false;
+            MilestoneStatus s = milestones[i].status; // one SLOAD per milestone
+            if (s == MilestoneStatus.Delivered) anyDelivered = true;
+            if (s != MilestoneStatus.Released) allReleased = false;
         }
         if (allReleased) {
             status = Status.Released;
@@ -473,15 +474,19 @@ contract FreelanceEscrow is ReentrancyGuard {
         return amount - releasedTotal;
     }
 
+    /// @notice Number of milestones the job was split into.
     function milestoneCount() external view returns (uint256) {
         return milestones.length;
     }
 
+    /// @notice One milestone by index.
+    /// @param _index Milestone index, 0-based. Reverts with `InvalidMilestoneIndex` if out of range.
     function getMilestone(uint256 _index) external view returns (Milestone memory) {
         if (_index >= milestones.length) revert InvalidMilestoneIndex(_index);
         return milestones[_index];
     }
 
+    /// @notice All milestones in creation order.
     function getMilestones() external view returns (Milestone[] memory) {
         return milestones;
     }
