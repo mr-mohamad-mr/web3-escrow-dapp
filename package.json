@@ -38,7 +38,7 @@
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^4.0.0",
-    "fast-check": "^4.11.1",
+    "fast-check": "^5.0.1",
     "hardhat": "^2.30.0"
   },
   "dependencies": {
