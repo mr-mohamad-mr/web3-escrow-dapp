@@ -109,4 +109,37 @@ describe("Interaction layer (lib/escrow.js)", function () {
     expect(summary.revisionCount).to.equal(1);
     expect(summary.pendingWithdrawalsEth.freelancer).to.equal("3.9"); // 4 - 2.5%
   });
+
+  describe("resolveDeadline input validation", function () {
+    it("rejects non-finite or non-positive deadlines with a clear message", function () {
+      for (const bad of [NaN, Infinity, -5, "soon"]) {
+        expect(() => lib.resolveDeadline({ deadline: bad })).to.throw(/deadline must be a non-negative unix timestamp/);
+      }
+      for (const bad of [NaN, -1, 0, Infinity, "abc"]) {
+        expect(() => lib.resolveDeadline({ deadlineDays: bad })).to.throw(/deadlineDays must be a positive number/);
+      }
+    });
+
+    it("still accepts valid values and the 7-day default", function () {
+      expect(lib.resolveDeadline({ deadline: 1900000000.9 })).to.equal(1900000000);
+      const now = Math.floor(Date.now() / 1000);
+      expect(lib.resolveDeadline({ deadlineDays: 1 })).to.be.within(now + 86399, now + 86402);
+      expect(lib.resolveDeadline({})).to.be.within(now + 7 * 86400 - 2, now + 7 * 86400 + 2);
+    });
+
+    it("createEscrow fails fast on a bad deadline before sending a transaction", async function () {
+      const { factoryAddress, client, freelancer } = await deployFactory();
+      let err;
+      try {
+        await lib.createEscrow(client, factoryAddress, {
+          freelancer: freelancer.address,
+          amountEth: "1",
+          deadlineDays: NaN,
+        });
+      } catch (e) {
+        err = e;
+      }
+      expect(err && err.message).to.match(/deadlineDays must be a positive number/);
+    });
+  });
 });
